@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>図形の面積の求め方 - インタラクティブ学習アプリ</title>
+  <!-- Tailwind CSS の読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans JP & Inter) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      user-select: none;
+    }
+    /* カスタムスライダーのスタイル */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.4);
+      transition: transform 0.1s ease, background-color 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #2563eb;
+    }
+    /* 変形スライダー専用の強調色 */
+    input[type="range"].morph-slider::-webkit-slider-thumb {
+      background: #10b981;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4);
+    }
+    input[type="range"].morph-slider::-webkit-slider-thumb:hover {
+      background: #059669;
+    }
+    .canvas-container {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          📐
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight">図形の面積のひみつ</h1>
+          <p class="text-xs text-slate-500">動かして・変身させて公式の理由を見つけよう！</p>
+        </div>
+      </div>
+
+      <!-- 図形選択タブ -->
+      <nav id="shape-tabs" class="flex flex-wrap justify-center gap-1.5" aria-label="図形の選択">
+        <!-- JSで動的にボタンを生成 -->
+      </nav>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+    <!-- 左側：インタラクティブ・キャンバスエリア (7カラム) -->
+    <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+      <!-- キャンバス上部バー -->
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="current-shape-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
+            四角形
+          </span>
+          <span id="hint-text" class="text-xs sm:text-sm text-slate-600 font-medium">
+            1cm²のマス目がいくつ並ぶか数えてみよう
+          </span>
+        </div>
+        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+          <input type="checkbox" id="toggle-grid" checked class="rounded text-blue-600 focus:ring-blue-500">
+          <span>方眼を表示</span>
+        </label>
+      </div>
+
+      <!-- 描画キャンバス -->
+      <div id="canvas-wrapper" class="relative w-full h-[340px] sm:h-[420px] canvas-container flex items-center justify-center overflow-hidden">
+        <canvas id="geometry-canvas" class="w-full h-full block"></canvas>
+        
+        <!-- 面積リアルタイム表示バッジ -->
+        <div class="absolute top-3 right-3 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl px-3.5 py-2 shadow-sm text-right">
+          <div id="live-value-label" class="text-[11px] font-semibold text-slate-400">現在の面積</div>
+          <div id="live-area-display" class="text-xl sm:text-2xl font-bold text-blue-600 tabular-nums">
+            24 cm²
+          </div>
+        </div>
+      </div>
+
+      <!-- 変形コントロールバー（アニメーション操作） -->
+      <div class="p-4 bg-emerald-50/70 border-t border-emerald-100">
+        <div class="flex items-center justify-between mb-2">
+          <span id="morph-label" class="text-sm font-bold text-emerald-900 flex items-center gap-1.5">
+            ✨ 変身ステップ（スライドして確認！）
+          </span>
+          <button id="play-morph-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+            <span id="play-icon">▶</span>
+            <span id="play-text">自動再生</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-semibold text-emerald-700 whitespace-nowrap">もとの形</span>
+          <input type="range" id="morph-slider" min="0" max="100" value="0" class="w-full morph-slider">
+          <span class="text-xs font-semibold text-emerald-700 whitespace-nowrap">長方形に変身</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側：パラメータ操作＆公式の解説パネル (5カラム) -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+      
+      <!-- パラメータ調整カード -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs">📏</span>
+          大きさを変えてみよう
+        </h2>
+        <div id="controls-container" class="space-y-4">
+          <!-- JSで各図形に応じたスライダーを生成 -->
+        </div>
+      </div>
+
+      <!-- 公式と計算ステップカード -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 id="formula-card-title" class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-xs">💡</span>
+          面積の公式と計算
+        </h2>
+
+        <!-- 公式ボックス -->
+        <div class="bg-blue-50/80 border border-blue-100 rounded-xl p-3.5 mb-3 text-center">
+          <div class="text-xs font-semibold text-blue-500 mb-1">公式</div>
+          <div id="formula-text" class="text-base sm:text-lg font-bold text-blue-900">
+            たて × 横
+          </div>
+        </div>
+
+        <!-- 具体的な計算式 -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 mb-4 text-center">
+          <div class="text-xs font-semibold text-slate-400 mb-1">今の数字をあてはめると…</div>
+          <div id="calculation-text" class="text-base sm:text-lg font-bold text-slate-800 tabular-nums">
+            4 × 6 = 24 cm²
+          </div>
+        </div>
+
+        <!-- なぜこの公式になるのかの解説 -->
+        <div class="border-t border-slate-100 pt-3.5">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">なぜこの公式になるの？</h3>
+          <p id="explanation-text" class="text-sm text-slate-600 leading-relaxed">
+            1辺が1cmの正方形（1cm²）が、たてに4こ、横に6こ並んでいるので、全部で 4 × 6 = 24こ あります。これがすべての面積の基本です！
+          </p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    /**
+     * 図形の面積学習アプリケーション メインロジック
+     * すべての図形を「長方形の面積（たて×横）」に帰着させて視覚的に理解できるように設計しています。
+     */
+
+    // DOM要素の取得
+    const canvas = document.getElementById('geometry-canvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+    const shapeTabsContainer = document.getElementById('shape-tabs');
+    const controlsContainer = document.getElementById('controls-container');
+    const morphSlider = document.getElementById('morph-slider');
+    const playMorphBtn = document.getElementById('play-morph-btn');
+    const playIcon = document.getElementById('play-icon');
+    const playText = document.getElementById('play-text');
+    const toggleGridCheckbox = document.getElementById('toggle-grid');
+
+    // テキスト表示用DOM
+    const badgeEl = document.getElementById('current-shape-badge');
+    const hintEl = document.getElementById('hint-text');
+    const liveValueLabelEl = document.getElementById('live-value-label');
+    const liveAreaEl = document.getElementById('live-area-display');
+    const formulaCardTitleEl = document.getElementById('formula-card-title');
+    const morphLabelEl = document.getElementById('morph-label');
+    const formulaEl = document.getElementById('formula-text');
+    const calcEl = document.getElementById('calculation-text');
+    const explanationEl = document.getElementById('explanation-text');
+
+    // アプリケーションの状態管理
+    const state = {
+      currentShape: 'rectangle',
+      morph: 0, // 0 〜 1 の値（変形進行度）
+      isPlaying: false,
+      animationFrameId: null,
+      showGrid: true,
+      // 各図形のパラメータ（単位: cm / 度）
+      params: {
+        rectangle: { width: 6, height: 4 },
+        parallelogram: { base: 6, height: 4, skew: 2 },
+        triangle: { base: 6, height: 4, topOffset: 2 },
+        trapezoid: { top: 3, bottom: 7, height: 4 },
+        rhombus: { d1: 8, d2: 5 },
+        circle: { radius: 4, slices: 16 },
+        arc: { radius: 4, angle: 90 }
+      }
+    };
+
+    // 各図形のメタデータ定義
+    const shapesConfig = {
+      rectangle: {
+        name: '四角形',
+        color: '#3b82f6',
+        hint: '1cm²の正方形がいくつ並ぶか数えてみよう',
+        morphLabel: '✨ 1cm²のマス目を敷きつめる',
+        morphEndText: '敷きつめ完了',
+        formula: 'たて × 横',
+        controls: [
+          { key: 'height', label: 'たて', min: 1, max: 7, step: 1, unit: 'cm' },
+          { key: 'width', label: '横', min: 1, max: 10, step: 1, unit: 'cm' }
+        ]
+      },
+      parallelogram: {
+        name: '平行四辺形',
+        color: '#8b5cf6',
+        hint: '左のはみ出た三角形を右へ移動してみよう',
+        morphLabel: '✨ 切って移動する（等積変形）',
+        morphEndText: '長方形に変身',
+        formula: '底辺 × 高さ',
+        controls: [
+          { key: 'base', label: '底辺', min: 2, max: 9, step: 1, unit: 'cm' },
+          { key: 'height', label: '高さ', min: 2, max: 7, step: 1, unit: 'cm' }
+        ]
+      },
+      triangle: {
+        name: '三角形',
+        color: '#ec4899',
+        hint: '同じ三角形をもう1つ回転させてくっつけよう',
+        morphLabel: '✨ 同じ形を2つ合わせる（倍積変形）',
+        morphEndText: '平行四辺形に変身',
+        formula: '底辺 × 高さ ÷ 2',
+        controls: [
+          { key: 'base', label: '底辺', min: 2, max: 9, step: 1, unit: 'cm' },
+          { key: 'height', label: '高さ', min: 2, max: 7, step: 1, unit: 'cm' }
+        ]
+      },
+      trapezoid: {
+        name: '台形',
+        color: '#f59e0b',
+        hint: 'ひっくり返した同じ台形を横にくっつけよう',
+        morphLabel: '✨ ひっくり返して2つ合わせる',
+        morphEndText: '平行四辺形に変身',
+        formula: '(上底 ＋ 下底) × 高さ ÷ 2',
+        controls: [
+          { key: 'top', label: '上底', min: 1, max: 6, step: 1, unit: 'cm' },
+          { key: 'bottom', label: '下底', min: 2, max: 9, step: 1, unit: 'cm' },
+          { key: 'height', label: '高さ', min: 2, max: 6, step: 1, unit: 'cm' }
+        ]
+      },
+      rhombus: {
+        name: 'ひし形',
+        color: '#06b6d4',
+        hint: '対角線で囲む大きな長方形と比べてみよう',
+        morphLabel: '✨ 外側の長方形の半分になることを確かめる',
+        morphEndText: '長方形と比較',
+        formula: '対角線 × 対角線 ÷ 2',
+        controls: [
+          { key: 'd1', label: '横の対角線', min: 2, max: 10, step: 1, unit: 'cm' },
+          { key: 'd2', label: 'たての対角線', min: 2, max: 7, step: 1, unit: 'cm' }
+        ]
+      },
+      circle: {
+        name: '円',
+        color: '#10b981',
+        hint: 'ピザのように細かく切って交互に並べよう',
+        morphLabel: '✨ 細かく切って並び替える',
+        morphEndText: '長方形に変身',
+        formula: '半径 × 半径 × 3.14 (円周率)',
+        controls: [
+          { key: 'radius', label: '半径', min: 2, max: 5, step: 1, unit: 'cm' },
+          { key: 'slices', label: '分割数（細かさ）', min: 8, max: 48, step: 4, unit: '等分' }
+        ]
+      },
+      arc: {
+        name: '円の弧の長さ',
+        color: '#f43f5e',
+        hint: '円周が「直径の約3.14倍」になる理由と、中心角の割合を確かめよう',
+        morphLabel: '✨ 円周を伸ばして「直径3.14個分」と比べる',
+        morphEndText: '直径の3.14倍と比較',
+        formula: '直径 × 3.14 × (中心角 ÷ 360°)',
+        controls: [
+          { key: 'radius', label: '半径', min: 2, max: 5, step: 1, unit: 'cm' },
+          { key: 'angle', label: '中心角', min: 30, max: 360, step: 15, unit: '°' }
+        ]
+      }
+    };
+
+    /**
+     * 初期化処理
+     */
+    function init() {
+      renderTabs();
+      selectShape('rectangle');
+      setupEventListeners();
+      handleResize();
+    }
+
+    /**
+     * ナビゲーションタブの生成
+     */
+    function renderTabs() {
+      shapeTabsContainer.innerHTML = '';
+      Object.entries(shapesConfig).forEach(([key, config]) => {
+        const btn = document.createElement('button');
+        btn.dataset.shape = key;
+        btn.textContent = config.name;
+        btn.className = `px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer`;
+        btn.addEventListener('click', () => selectShape(key));
+        shapeTabsContainer.appendChild(btn);
+      });
+    }
+
+    /**
+     * 図形の切り替え処理
+     */
+    function selectShape(shapeKey) {
+      stopAnimation();
+      state.currentShape = shapeKey;
+      state.morph = 0;
+      morphSlider.value = 0;
+
+      const config = shapesConfig[shapeKey];
+
+      // タブのアクティブ表示更新
+      Array.from(shapeTabsContainer.children).forEach(btn => {
+        if (btn.dataset.shape === shapeKey) {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition cursor-pointer';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+        }
+      });
+
+      // UIテキスト更新
+      badgeEl.textContent = config.name;
+      hintEl.textContent = config.hint;
+      morphLabelEl.textContent = config.morphLabel;
+      morphSlider.nextElementSibling.textContent = config.morphEndText;
+      formulaEl.textContent = config.formula;
+
+      // 弧の長さモードと面積モードのラベル切り替え
+      if (shapeKey === 'arc') {
+        liveValueLabelEl.textContent = '現在の弧の長さ';
+        formulaCardTitleEl.innerHTML = `<span class="w-6 h-6 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center text-xs">〰️</span>弧の長さの公式と計算`;
+      } else {
+        liveValueLabelEl.textContent = '現在の面積';
+        formulaCardTitleEl.innerHTML = `<span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-xs">💡</span>面積の公式と計算`;
+      }
+
+      // パラメータスライダーの生成
+      renderControls(shapeKey);
+      updateCalculations();
+      draw();
+    }
+
+    /**
+     * パラメータ調整用スライダーの生成
+     */
+    function renderControls(shapeKey) {
+      const config = shapesConfig[shapeKey];
+      const currentParams = state.params[shapeKey];
+      controlsContainer.innerHTML = '';
+
+      config.controls.forEach(ctrl => {
+        const val = currentParams[ctrl.key];
+        const row = document.createElement('div');
+        row.className = 'flex flex-col gap-1.5';
+        row.innerHTML = `
+          <div class="flex justify-between items-center text-sm">
+            <span class="font-semibold text-slate-700">${ctrl.label}</span>
+            <span id="val-${ctrl.key}" class="font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md tabular-nums">
+              ${val} ${ctrl.unit}
+            </span>
+          </div>
+          <input type="range" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${val}" class="w-full" data-key="${ctrl.key}">
+        `;
+
+        const input = row.querySelector('input');
+        input.addEventListener('input', (e) => {
+          const newVal = parseFloat(e.target.value);
+          state.params[shapeKey][ctrl.key] = newVal;
+          document.getElementById(`val-${ctrl.key}`).textContent = `${newVal} ${ctrl.unit}`;
+          updateCalculations();
+          draw();
+        });
+
+        controlsContainer.appendChild(row);
+      });
+    }
+
+    /**
+     * 面積の計算式と解説テキストの更新
+     */
+    function updateCalculations() {
+      const s = state.currentShape;
+      const p = state.params[s];
+      let area = 0;
+      let calcStr = '';
+      let expStr = '';
+
+      switch (s) {
+        case 'rectangle':
+          area = p.height * p.width;
+          calcStr = `${p.height} × ${p.width} = ${area} cm²`;
+          expStr = `1辺が1cmの正方形（1cm²）が、たてに ${p.height}こ、横に ${p.width}こ 並んでいるので、全部で ${p.height} × ${p.width} = ${area}こ あります。これがすべての図形の面積の基本です！`;
+          break;
+
+        case 'parallelogram':
+          area = p.base * p.height;
+          calcStr = `${p.base} × ${p.height} = ${area} cm²`;
+          expStr = `左側の直角三角形を切り取って右側に移動させると、たてが「高さ(${p.height}cm)」、横が「底辺(${p.base}cm)」の長方形にぴったり変身します。だから長方形と同じように「底辺 × 高さ」で求められます。`;
+          break;
+
+        case 'triangle':
+          area = (p.base * p.height) / 2;
+          calcStr = `${p.base} × ${p.height} ÷ 2 = ${area} cm²`;
+          expStr = `同じ三角形をもう1つ逆さまにしてくっつけると、面積が2倍の「平行四辺形」になります。平行四辺形の面積は「底辺 × 高さ」なので、もとの三角形1つ分はその半分の「÷ 2」になります。`;
+          break;
+
+        case 'trapezoid':
+          area = ((p.top + p.bottom) * p.height) / 2;
+          calcStr = `(${p.top} + ${p.bottom}) × ${p.height} ÷ 2 = ${area} cm²`;
+          expStr = `同じ台形をひっくり返して横にくっつけると、底辺の長さが「上底(${p.top}cm) ＋ 下底(${p.bottom}cm)」の大きな平行四辺形になります。2つ合わせた面積を半分（÷ 2）にすると台形1つ分の面積になります。`;
+          break;
+
+        case 'rhombus':
+          area = (p.d1 * p.d2) / 2;
+          calcStr = `${p.d1} × ${p.d2} ÷ 2 = ${area} cm²`;
+          expStr = `ひし形の対角線と同じ長さの「たて」と「横」を持つ外側の長方形を作ると、ひし形は4つの小さな長方形のちょうど半分ずつ（斜線の部分）でできています。だから「対角線 × 対角線 ÷ 2」になります。`;
+          break;
+
+        case 'circle':
+          area = Math.round(p.radius * p.radius * 3.14 * 100) / 100;
+          calcStr = `${p.radius} × ${p.radius} × 3.14 = ${area} cm²`;
+          expStr = `円を細かく切って上下交互に並べると、たてが「半径(${p.radius}cm)」、横が「円周の半分(直径 × 3.14 ÷ 2 ＝ 半径 × 3.14)」の長方形に近づきます。たて×横を計算すると「半径 × 半径 × 3.14」になります！`;
+          break;
+
+        case 'arc': {
+          const diameter = p.radius * 2;
+          const fullCircum = Math.round(diameter * 3.14 * 100) / 100;
+          const arcLength = Math.round(diameter * 3.14 * (p.angle / 360) * 100) / 100;
+          liveAreaEl.textContent = `${arcLength} cm`;
+          calcEl.textContent = `${diameter} × 3.14 × (${p.angle}° ÷ 360°) = ${arcLength} cm`;
+          explanationEl.textContent = `円を1周ぐるっと伸ばすと、どんな大きさの円でも必ず「直径(${diameter}cm)の約3.14倍（＝${fullCircum}cm）」になります（これが円周率3.14の正体です！）。弧の長さは、その円周（360°分）から中心角（${p.angle}°）の割合だけ切り取った長さなので「直径 × 3.14 × (中心角 ÷ 360°)」で求められます。`;
+          return;
+        }
+      }
+
+      liveAreaEl.textContent = `${area} cm²`;
+      calcEl.textContent = calcStr;
+      explanationEl.textContent = expStr;
+    }
+
+    /**
+     * イベントリスナーの登録
+     */
+    function setupEventListeners() {
+      // 変形スライダー操作
+      morphSlider.addEventListener('input', (e) => {
+        stopAnimation();
+        state.morph = parseFloat(e.target.value) / 100;
+        draw();
+      });
+
+      // 自動再生ボタン
+      playMorphBtn.addEventListener('click', () => {
+        if (state.isPlaying) {
+          stopAnimation();
+        } else {
+          startAnimation();
+        }
+      });
+
+      // 方眼表示切り替え
+      toggleGridCheckbox.addEventListener('change', (e) => {
+        state.showGrid = e.target.checked;
+        draw();
+      });
+
+      // ウィンドウリサイズ対応
+      window.addEventListener('resize', handleResize);
+    }
+
+    /**
+     * 変形アニメーションの再生・停止
+     */
+    function startAnimation() {
+      state.isPlaying = true;
+      playIcon.textContent = '⏸';
+      playText.textContent = '一時停止';
+
+      // すでに100%なら0からリスタート
+      if (state.morph >= 0.99) {
+        state.morph = 0;
+      }
+
+      let lastTime = performance.now();
+      function animate(now) {
+        if (!state.isPlaying) return;
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        state.morph += dt * 0.45; // 約2.2秒で完了
+        if (state.morph >= 1) {
+          state.morph = 1;
+          morphSlider.value = 100;
+          draw();
+          stopAnimation();
+          return;
+        }
+
+        morphSlider.value = Math.round(state.morph * 100);
+        draw();
+        state.animationFrameId = requestAnimationFrame(animate);
+      }
+      state.animationFrameId = requestAnimationFrame(animate);
+    }
+
+    function stopAnimation() {
+      state.isPlaying = false;
+      playIcon.textContent = '▶';
+      playText.textContent = '自動再生';
+      if (state.animationFrameId) {
+        cancelAnimationFrame(state.animationFrameId);
+      }
+    }
+
+    /**
+     * キャンバスのリサイズと高DPI対応
+     */
+    function handleResize() {
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    /**
+     * イージング関数（滑らかな動き用）
+     */
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    /**
+     * メイン描画処理
+     */
+    function draw() {
+      const width = wrapper.clientWidth;
+      const height = wrapper.clientHeight;
+      ctx.clearRect(0, 0, width, height);
+
+      // 1cmあたりのピクセル数（画面サイズに合わせて自動スケーリング）
+      const unit = Math.min(width / 15, height / 10, 42);
+      const t = easeInOutCubic(state.morph);
+
+      ctx.save();
+      // キャンバスの中心基準
+      const cx = width / 2;
+      const cy = height / 2 + 10;
+
+      // 背景方眼の描画（オプション）
+      if (state.showGrid) {
+        drawGrid(cx, cy, width, height, unit);
+      }
+
+      // 各図形の描画ルーチン呼び出し
+      switch (state.currentShape) {
+        case 'rectangle':
+          drawRectangle(cx, cy, unit, t);
+          break;
+        case 'parallelogram':
+          drawParallelogram(cx, cy, unit, t);
+          break;
+        case 'triangle':
+          drawTriangle(cx, cy, unit, t);
+          break;
+        case 'trapezoid':
+          drawTrapezoid(cx, cy, unit, t);
+          break;
+        case 'rhombus':
+          drawRhombus(cx, cy, unit, t);
+          break;
+        case 'circle':
+          drawCircle(cx, cy, unit, t);
+          break;
+        case 'arc':
+          drawArc(cx, cy, unit, t);
+          break;
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 1cm方眼グリッドの描画
+     */
+    function drawGrid(cx, cy, width, height, unit) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 1;
+
+      const startX = cx % unit;
+      const startY = cy % unit;
+
+      ctx.beginPath();
+      for (let x = startX; x < width; x += unit) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = startY; y < height; y += unit) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+    }
+
+    /**
+     * 寸法ラベルの描画ヘルパー
+     */
+    function drawDimensionLabel(x, y, text, color = '#1e293b', bgColor = 'rgba(255, 255, 255, 0.9)') {
+      ctx.save();
+      ctx.font = 'bold 13px "Inter", "Noto Sans JP", sans-serif';
+      const metrics = ctx.measureText(text);
+      const padX = 8;
+      const padY = 5;
+      const boxW = metrics.width + padX * 2;
+      const boxH = 22;
+
+      ctx.fillStyle = bgColor;
+      ctx.beginPath();
+      ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 6);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 1);
+      ctx.restore();
+    }
+
+    /**
+     * 1. 四角形（長方形）の描画
+     */
+    function drawRectangle(cx, cy, unit, t) {
+      const { width, height } = state.params.rectangle;
+      const w = width * unit;
+      const h = height * unit;
+      const x0 = cx - w / 2;
+      const y0 = cy - h / 2;
+
+      // 本体塗りつぶし
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.2)';
+      ctx.fillRect(x0, y0, w, h);
+
+      // 1cm²タイルのアニメーション敷き詰め
+      const totalTiles = width * height;
+      const visibleTiles = Math.floor(totalTiles * t);
+
+      let count = 0;
+      for (let r = 0; r < height; r++) {
+        for (let c = 0; c < width; c++) {
+          if (count < visibleTiles) {
+            const tx = x0 + c * unit;
+            const ty = y0 + r * unit;
+            ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(59, 130, 246, 0.55)' : 'rgba(96, 165, 250, 0.55)';
+            ctx.fillRect(tx + 1.5, ty + 1.5, unit - 3, unit - 3);
+
+            // マス番号表示
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(count + 1, tx + unit / 2, ty + unit / 2);
+          }
+          count++;
+        }
+      }
+
+      // 外枠
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x0, y0, w, h);
+
+      // 寸法表示
+      drawDimensionLabel(x0 - 32, cy, `たて ${height}cm`, '#2563eb');
+      drawDimensionLabel(cx, y0 + h + 22, `横 ${width}cm`, '#2563eb');
+    }
+
+    /**
+     * 2. 平行四辺形の描画（左端の直角三角形を切り取って右へ移動）
+     */
+    function drawParallelogram(cx, cy, unit, t) {
+      const { base, height, skew } = state.params.parallelogram;
+      const b = base * unit;
+      const h = height * unit;
+      const s = skew * unit;
+
+      const totalW = b + s;
+      const x0 = cx - totalW / 2;
+      const y0 = cy - h / 2;
+
+      // 右側の台形部分（動かない部分）
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.28)';
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+      ctx.moveTo(x0 + s, y0);
+      ctx.lineTo(x0 + s + b, y0);
+      ctx.lineTo(x0 + b, y0 + h);
+      ctx.lineTo(x0 + s, y0 + h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 左側の切り取る三角形（右へ水平移動する）
+      const shiftX = t * b;
+      ctx.save();
+      ctx.translate(shiftX, 0);
+
+      ctx.fillStyle = t > 0 ? 'rgba(16, 185, 129, 0.45)' : 'rgba(139, 92, 246, 0.28)';
+      ctx.strokeStyle = t > 0 ? '#059669' : '#7c3aed';
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+      ctx.moveTo(x0 + s, y0);
+      ctx.lineTo(x0 + s, y0 + h);
+      ctx.lineTo(x0, y0 + h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 高さの補助線（点線）
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0 + s, y0);
+      ctx.lineTo(x0 + s, y0 + h);
+      ctx.stroke();
+      ctx.restore();
+
+      // 寸法ラベル
+      drawDimensionLabel(x0 + s - 34, cy, `高さ ${height}cm`, '#ef4444');
+      drawDimensionLabel(x0 + s + b / 2, y0 + h + 22, `底辺 ${base}cm`, '#7c3aed');
+    }
+
+    /**
+     * 3. 三角形の描画（同じ三角形を180度回転させてくっつける）
+     */
+    function drawTriangle(cx, cy, unit, t) {
+      const { base, height, topOffset } = state.params.triangle;
+      const b = base * unit;
+      const h = height * unit;
+      const off = topOffset * unit;
+
+      const x0 = cx - b / 2 - off / 4;
+      const y0 = cy - h / 2;
+
+      // 元の三角形の頂点
+      const pTop = { x: x0 + off, y: y0 };
+      const pBotLeft = { x: x0, y: y0 + h };
+      const pBotRight = { x: x0 + b, y: y0 + h };
+
+      // 元の三角形を描画
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.3)';
+      ctx.strokeStyle = '#db2777';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pTop.x, pTop.y);
+      ctx.lineTo(pBotRight.x, pBotRight.y);
+      ctx.lineTo(pBotLeft.x, pBotLeft.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 複製して回転する2つ目の三角形（右辺の中点を中心に180度回転）
+      if (t > 0) {
+        const midX = (pTop.x + pBotRight.x) / 2;
+        const midY = (pTop.y + pBotRight.y) / 2;
+
+        ctx.save();
+        ctx.translate(midX, midY);
+        ctx.rotate(Math.PI * t);
+        ctx.translate(-midX, -midY);
+
+        ctx.fillStyle = `rgba(16, 185, 129, ${0.4 * t})`;
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+
+        ctx.beginPath();
+        ctx.moveTo(pTop.x, pTop.y);
+        ctx.lineTo(pBotRight.x, pBotRight.y);
+        ctx.lineTo(pBotLeft.x, pBotLeft.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 高さの補助線
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pTop.x, pTop.y);
+      ctx.lineTo(pTop.x, y0 + h);
+      ctx.stroke();
+      ctx.restore();
+
+      // 寸法ラベル
+      drawDimensionLabel(pTop.x - 34, cy, `高さ ${height}cm`, '#ef4444');
+      drawDimensionLabel(x0 + b / 2, y0 + h + 22, `底辺 ${base}cm`, '#db2777');
+    }
+
+    /**
+     * 4. 台形の描画（ひっくり返した同じ台形を右にくっつける）
+     */
+    function drawTrapezoid(cx, cy, unit, t) {
+      const { top, bottom, height } = state.params.trapezoid;
+      const topW = top * unit;
+      const botW = bottom * unit;
+      const h = height * unit;
+
+      // 変形後に中央に収まるよう少し左寄りに配置
+      const x0 = cx - (topW + botW) / 4 - botW / 4;
+      const y0 = cy - h / 2;
+      const indent = (botW - topW) / 2;
+
+      const p1 = { x: x0 + indent, y: y0 };
+      const p2 = { x: x0 + indent + topW, y: y0 };
+      const p3 = { x: x0 + botW, y: y0 + h };
+      const p4 = { x: x0, y: y0 + h };
+
+      // 元の台形
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.3)';
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 2つ目の台形（右辺の中点を中心に180度回転）
+      if (t > 0) {
+        const midX = (p2.x + p3.x) / 2;
+        const midY = (p2.y + p3.y) / 2;
+
+        ctx.save();
+        ctx.translate(midX, midY);
+        ctx.rotate(Math.PI * t);
+        ctx.translate(-midX, -midY);
+
+        ctx.fillStyle = `rgba(16, 185, 129, ${0.4 * t})`;
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineTo(p3.x, p3.y);
+        ctx.lineTo(p4.x, p4.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 高さの補助線
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p1.x, y0 + h);
+      ctx.stroke();
+      ctx.restore();
+
+      // 寸法ラベル
+      drawDimensionLabel((p1.x + p2.x) / 2, y0 - 20, `上底 ${top}cm`, '#d97706');
+      drawDimensionLabel((p4.x + p3.x) / 2, y0 + h + 22, `下底 ${bottom}cm`, '#d97706');
+      drawDimensionLabel(p1.x - 34, cy, `高さ ${height}cm`, '#ef4444');
+    }
+
+    /**
+     * 5. ひし形の描画（外接する長方形との面積比較）
+     */
+    function drawRhombus(cx, cy, unit, t) {
+      const { d1, d2 } = state.params.rhombus;
+      const w = d1 * unit;
+      const h = d2 * unit;
+      const x0 = cx - w / 2;
+      const y0 = cy - h / 2;
+
+      // 外側の長方形の出現（tに応じてフェードイン）
+      if (t > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(148, 163, 184, ${0.15 * t})`;
+        ctx.strokeStyle = `rgba(71, 85, 105, ${0.8 * t})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.fillRect(x0, y0, w, h);
+        ctx.strokeRect(x0, y0, w, h);
+
+        // 4分割の直角三角形のペアを強調表示（内側と外側が合同であることを示す）
+        if (t > 0.5) {
+          const alpha = (t - 0.5) * 2;
+          ctx.fillStyle = `rgba(16, 185, 129, ${0.25 * alpha})`;
+          // 左上の外側三角形
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(cx, y0);
+          ctx.lineTo(x0, cy);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // ひし形本体
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.35)';
+      ctx.strokeStyle = '#0891b2';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, y0);
+      ctx.lineTo(x0 + w, cy);
+      ctx.lineTo(cx, y0 + h);
+      ctx.lineTo(x0, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 対角線（点線）
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#0e7490';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, cy);
+      ctx.lineTo(x0 + w, cy);
+      ctx.moveTo(cx, y0);
+      ctx.lineTo(cx, y0 + h);
+      ctx.stroke();
+      ctx.restore();
+
+      // 寸法ラベル
+      drawDimensionLabel(cx, y0 + h + 22, `対角線(横) ${d1}cm`, '#0891b2');
+      drawDimensionLabel(x0 - 44, cy, `対角線(たて) ${d2}cm`, '#0891b2');
+    }
+
+    /**
+     * 6. 円の描画（扇形に分割して上下交互の長方形風に並び替え）
+     */
+    function drawCircle(cx, cy, unit, t) {
+      const { radius, slices } = state.params.circle;
+      const r = radius * unit;
+      const angleStep = (Math.PI * 2) / slices;
+
+      // 円周の半分（扇形の弧の長さの合計）
+      const halfCircumference = Math.PI * r;
+      const rectStartX = cx - halfCircumference / 2;
+
+      for (let i = 0; i < slices; i++) {
+        const isTopHalf = i < slices / 2;
+        const pairIndex = isTopHalf ? i : i - slices / 2;
+
+        // 1. 円のときの中心位置と角度
+        const startAngle = i * angleStep - Math.PI / 2;
+        const midAngle = startAngle + angleStep / 2;
+        const circleCenterX = cx - Math.PI * r * 0.45 * (1 - t) + (1 - t) * 0; // 中央に配置
+        const circleX = cx;
+        const circleY = cy;
+
+        // 2. 並び替え後の目標位置と角度
+        // 扇形の弦の長さ（近似）
+        const chordW = 2 * r * Math.sin(angleStep / 2);
+        const targetX = rectStartX + pairIndex * chordW + (isTopHalf ? chordW / 2 : chordW);
+        const targetY = isTopHalf ? cy - r / 2 : cy + r / 2;
+        // 扇形の二等分線が垂直（上向き or 下向き）になる角度
+        const targetRotation = isTopHalf
+          ? Math.PI / 2 - midAngle   // 頂点が上、弧が下
+          : -Math.PI / 2 - midAngle; // 頂点が下、弧が上
+
+        // 補間計算
+        const curX = circleX * (1 - t) + targetX * t;
+        const curY = circleY * (1 - t) + targetY * t;
+        const curRot = targetRotation * t;
+
+        ctx.save();
+        ctx.translate(curX, curY);
+        ctx.rotate(curRot);
+
+        // 扇形の描画
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, startAngle, startAngle + angleStep);
+        ctx.closePath();
+
+        // 上半分と下半分で色分けして見やすくする
+        ctx.fillStyle = isTopHalf
+          ? 'rgba(16, 185, 129, 0.5)'
+          : 'rgba(59, 130, 246, 0.45)';
+        ctx.fill();
+
+        ctx.strokeStyle = isTopHalf ? '#059669' : '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // 円周（弧）の部分を太線で強調
+        ctx.beginPath();
+        ctx.arc(0, 0, r, startAngle, startAngle + angleStep);
+        ctx.strokeStyle = isTopHalf ? '#047857' : '#1d4ed8';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // 寸法ラベル
+      if (t < 0.5) {
+        // 半径の線とラベル
+        ctx.save();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + r, cy);
+        ctx.stroke();
+        ctx.restore();
+        drawDimensionLabel(cx + r / 2, cy - 18, `半径 ${radius}cm`, '#ef4444');
+      } else {
+        // 変形後の「たて（半径）」「横（円周の半分）」ラベル
+        drawDimensionLabel(rectStartX - 36, cy, `半径 ${radius}cm`, '#ef4444');
+        drawDimensionLabel(cx, cy + r / 2 + 24, `円周の半分 (${radius} × 3.14 cm)`, '#1d4ed8');
+      }
+    }
+
+    /**
+     * 7. 円の弧の長さの描画（円周が「直径×3.14」になる仕組みと、中心角の割合を視覚化）
+     */
+    function drawArc(cx, cy, unit, t) {
+      const { radius, angle } = state.params.arc;
+      const r = radius * unit;
+      const d = r * 2;
+      const rad = (angle * Math.PI) / 180;
+      const arcLenPx = r * rad;
+
+      // 画面幅に収まるように直線化時のスケール調整
+      const maxBarW = wrapper.clientWidth * 0.82;
+      const fullCircumPx = Math.PI * d;
+      const barScale = fullCircumPx > maxBarW ? maxBarW / fullCircumPx : 1;
+
+      // フェーズ1（t: 0 -> 0.55）：円と直径を強調しながら、円周と弧をまっすぐ下に伸ばす
+      // フェーズ2（t: 0.45 -> 1.0）：伸ばした円周の下に「直径1本・2本・3本＋0.14本分」の定規を並べる
+      const unrollT = Math.min(1, t / 0.6);
+      const rulerT = Math.max(0, (t - 0.4) / 0.6);
+
+      const circleCenterY = cy - 28 - rulerT * 18;
+
+      if (unrollT < 0.98) {
+        ctx.save();
+        ctx.globalAlpha = 1 - unrollT * 0.75;
+
+        // 円全体のガイド（点線）
+        ctx.beginPath();
+        ctx.arc(cx, circleCenterY, r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 直径のライン（円を横切る青色の太線）
+        ctx.beginPath();
+        ctx.moveTo(cx - r, circleCenterY);
+        ctx.lineTo(cx + r, circleCenterY);
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // おうぎ形の塗りつぶし
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + rad;
+        ctx.beginPath();
+        ctx.moveTo(cx, circleCenterY);
+        ctx.arc(cx, circleCenterY, r, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 中心角の小さな弧
+        const innerR = Math.min(26, r * 0.35);
+        ctx.beginPath();
+        ctx.arc(cx, circleCenterY, innerR, startAngle, endAngle);
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // 直線バーの基準位置
+      const segments = 64;
+      const startAngle = -Math.PI / 2;
+      const baseLineY = cy + r + 12 - unrollT * (r + 12);
+      const fullBarW = fullCircumPx * barScale;
+      const diamBarW = d * barScale;
+      const barStartX = cx - fullBarW / 2;
+
+      // 円周全体（1周分＝360°）のグレーバー
+      if (unrollT > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = unrollT;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(barStartX, baseLineY);
+        ctx.lineTo(barStartX + fullBarW, baseLineY);
+        ctx.stroke();
+
+        // 360°の割合目盛り（90°, 180°, 270°, 360°）
+        [0.25, 0.5, 0.75, 1].forEach((ratio) => {
+          const tickX = barStartX + fullBarW * ratio;
+          ctx.beginPath();
+          ctx.moveTo(tickX, baseLineY - 8);
+          ctx.lineTo(tickX, baseLineY + 8);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // 対象の弧（ピンク色の太線）を円周上から直線バーへ補間して描画
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= segments; i++) {
+        const ratio = i / segments;
+        const curTheta = startAngle + rad * ratio;
+
+        const circleX = cx + r * Math.cos(curTheta);
+        const circleY = circleCenterY + r * Math.sin(curTheta);
+
+        const lineX = barStartX + (arcLenPx * barScale) * ratio;
+        const lineY = baseLineY;
+
+        const px = circleX * (1 - unrollT) + lineX * unrollT;
+        const py = circleY * (1 - unrollT) + lineY * unrollT;
+
+        if (i === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+
+      // 【重要】円周の下に「直径 1本目・2本目・3本目 ＋ 0.14本分」のブロックを並べて3.14の意味を可視化
+      if (rulerT > 0) {
+        const rulerY = baseLineY + 34;
+        const blockH = 22;
+        const diamColors = ['#3b82f6', '#2563eb', '#1d4ed8'];
+
+        ctx.save();
+        ctx.globalAlpha = rulerT;
+
+        // 直径3本分のブロックを順番に表示
+        for (let i = 0; i < 3; i++) {
+          const bx = barStartX + i * diamBarW;
+          ctx.fillStyle = diamColors[i];
+          ctx.beginPath();
+          ctx.roundRect(bx + 1, rulerY, diamBarW - 2, blockH, 5);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px "Inter", "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`直径 (${i + 1}本目)`, bx + diamBarW / 2, rulerY + blockH / 2);
+        }
+
+        // 余りの 0.14本分（円周率の端数）をオレンジ色で表示
+        const remX = barStartX + 3 * diamBarW;
+        const remW = fullBarW - 3 * diamBarW;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.roundRect(remX + 1, rulerY, Math.max(remW - 2, 4), blockH, 4);
+        ctx.fill();
+
+        // 0.14の吹き出しラベル
+        ctx.fillStyle = '#d97706';
+        ctx.font = 'bold 11px "Inter", "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('+0.14本分', remX, rulerY + blockH + 14);
+
+        // 合計「直径 × 3.14」の括弧ライン
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(barStartX, rulerY + blockH + 24);
+        ctx.lineTo(barStartX, rulerY + blockH + 30);
+        ctx.lineTo(barStartX + fullBarW, rulerY + blockH + 30);
+        ctx.lineTo(barStartX + fullBarW, rulerY + blockH + 24);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // ラベル表示
+      const diameterVal = radius * 2;
+      const arcVal = Math.round(diameterVal * 3.14 * (angle / 360) * 100) / 100;
+      const fullVal = Math.round(diameterVal * 3.14 * 100) / 100;
+
+      if (unrollT < 0.5) {
+        drawDimensionLabel(cx, circleCenterY - 16, `直径 ${diameterVal}cm (半径 ${radius}cm)`, '#2563eb');
+        drawDimensionLabel(cx, cy + r + 18, `中心角 ${angle}° の弧: ${arcVal}cm`, '#e11d48');
+      } else {
+        drawDimensionLabel(barStartX + (arcLenPx * barScale) / 2, baseLineY - 24, `弧の長さ (${angle}°分): ${arcVal} cm`, '#e11d48');
+        if (rulerT > 0.5) {
+          drawDimensionLabel(cx, baseLineY + 82, `円1周 ＝ 直径(${diameterVal}cm) × 3.14 ＝ ${fullVal} cm`, '#1e293b');
+        }
+      }
+    }
+
+    // アプリ開始
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
